@@ -1,0 +1,6 @@
+# Overlay for the external-secrets chart when the operator runs on EKS.
+# The role is the one created in docs/aws-setup.md. The controller reads the
+# secret with this role through IRSA. No AWS access key exists anywhere.
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/eso-secrets-reader

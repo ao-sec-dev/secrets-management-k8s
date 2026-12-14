@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  yaml-and-links:
+    name: Validate YAML and Markdown links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyYAML
+        run: pip install --no-cache-dir pyyaml
+
+      - name: Validate YAML files
+        run: |
+          python3 - <<'EOF'
+          import pathlib, sys, yaml
+
+          errors = 0
+          for path in sorted(pathlib.Path(".").rglob("*.y*ml")):
+              if ".git" in path.parts or ".local-lab" in path.parts:
+                  continue
+              try:
+                  with path.open("r", encoding="utf-8") as fh:
+                      list(yaml.safe_load_all(fh))
+              except yaml.YAMLError as exc:
+                  print(f"YAML error in {path}: {exc}", file=sys.stderr)
+                  errors += 1
+          if errors:
+              sys.exit(1)
+          print("All YAML files are valid.")
+          EOF
+
+      - name: Check relative Markdown links
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re, sys
+
+          link_re = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+          errors = 0
+          for md in sorted(pathlib.Path(".").rglob("*.md")):
+              if ".git" in md.parts or ".local-lab" in md.parts:
+                  continue
+              text = md.read_text(encoding="utf-8")
+              for match in link_re.finditer(text):
+                  target = match.group(1).strip()
+                  if not target or target.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  target_path = target.split("#", 1)[0]
+                  if not target_path:
+                      continue
+                  if not (md.parent / target_path).resolve().exists():
+                      print(f"Broken link in {md}: {target}", file=sys.stderr)
+                      errors += 1
+          if errors:
+              sys.exit(1)
+          print("All relative Markdown links resolve.")
+          EOF
+
+  manifests:
+    name: Validate Kubernetes manifests
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_VERSION: "0.8.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      - name: Validate manifests against Kubernetes and CRD schemas
+        run: |
+          kubeconform -strict -summary \
+            -ignore-filename-pattern '(^|/)values[^/]*\.ya?ml$' \
+            -ignore-filename-pattern '\.json$' \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            deploy examples lab
+
+  workloads:
+    name: Lint demo workload
+    runs-on: ubuntu-latest
+    env:
+      KUBE_LINTER_VERSION: "0.8.3"
+      CHECKS: "latest-tag,run-as-non-root,privileged-container,privilege-escalation-container,no-read-only-root-fs,drop-net-raw-capability,host-network,host-pid,host-ipc,unset-cpu-requirements,unset-memory-requirements,default-service-account,non-isolated-pod"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kube-linter
+        run: |
+          curl -sSL "https://github.com/stackrox/kube-linter/releases/download/v${KUBE_LINTER_VERSION}/kube-linter-linux.tar.gz" \
+            -o /tmp/kube-linter.tar.gz
+          tar -xzf /tmp/kube-linter.tar.gz -C /usr/local/bin kube-linter
+          kube-linter version
+
+      - name: Lint the demo workload (expect pass)
+        run: |
+          kube-linter lint --do-not-auto-add-defaults --include "${CHECKS}" examples/app
+
+  scripts:
+    name: Check lab scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ShellCheck
+        run: shellcheck lab/*.sh
+
+      - name: Bash syntax
+        run: |
+          for script in lab/*.sh; do
+            bash -n "$script"
+          done

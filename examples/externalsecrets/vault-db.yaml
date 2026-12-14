@@ -1,0 +1,19 @@
+# Same ExternalSecret against Vault. Used by the local lab through the
+# test-only SecretStore in lab/vault/secretstore.yaml.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: demo-db
+  namespace: demo
+spec:
+  refreshInterval: 15s
+  secretStoreRef:
+    name: vault
+    kind: SecretStore
+  target:
+    name: demo-db
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  dataFrom:
+    - extract:
+        key: demo/db

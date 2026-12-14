@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 650" width="1280" height="650" role="img" aria-labelledby="proj-title proj-desc">
+  <title id="proj-title">Project architecture of secrets-management-k8s</title>
+  <desc id="proj-desc">Four-stage architecture of the secrets-management-k8s repository. Stage 1 keeps the value in AWS Secrets Manager, read with IRSA and a read-only policy on the platform prefix, or in HashiCorp Vault with the Kubernetes auth method. Stage 2 is the External Secrets Operator 2.15.0 in its own namespace: controller, webhook, cert controller, and one ExternalSecret per application with a bounded refresh interval. Stage 3 delivers a native Secret owned by the ExternalSecret into the demo namespace, where a hardened workload mounts it as a read-only file and a default-deny NetworkPolicy applies. Stage 4 covers rotation: the runbook, the recorded lab test with four sync and four rotation checks, and the CI verification gates.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrow-pass" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#34d399"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e6ecf7; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .eyebrow { font-size: 12px; font-weight: 700; fill: #38bdf8; letter-spacing: 0.8px; }
+    .title { font-size: 21px; font-weight: 700; fill: #e6ecf7; }
+    .stage-hdr { font-size: 12px; font-weight: 700; fill: #38bdf8; letter-spacing: 0.6px; }
+    .card-title { font-size: 15px; font-weight: 700; fill: #e6ecf7; }
+    .card-sub { font-size: 12.5px; fill: #9fb0cc; }
+    .card-path { font-size: 11.5px; fill: #38bdf8; }
+    .badge-txt { font-size: 11px; font-weight: 700; }
+    .panel { fill: #0f172a; stroke: #22304d; stroke-width: 1.5; }
+    .card { fill: #121b2e; stroke: #22304d; stroke-width: 1.4; }
+    .card-accent { fill: #121b2e; stroke: #38bdf8; stroke-width: 1.5; }
+    .card-pass { fill: #121b2e; stroke: #34d399; stroke-width: 1.5; }
+    .pill-pass { fill: rgba(52, 211, 153, 0.12); stroke: #34d399; stroke-width: 1; }
+    .pill-info { fill: rgba(56, 189, 248, 0.12); stroke: #38bdf8; stroke-width: 1; }
+    .flow { fill: none; stroke: #38bdf8; stroke-width: 1.8; marker-end: url(#arrow); }
+    .flow-pass { fill: none; stroke: #34d399; stroke-width: 1.8; marker-end: url(#arrow-pass); }
+  </style>
+
+  <!-- Canvas -->
+  <rect width="1280" height="650" rx="12" fill="#0b1220"/>
+
+  <!-- Header -->
+  <text x="32" y="38" class="eyebrow mono">PROJECT ARCHITECTURE · SECRETS-MANAGEMENT-K8S</text>
+  <text x="32" y="66" class="title">External secrets for Kubernetes: sync, deliver and rotate</text>
+
+  <!-- Stage 1: Secret sources -->
+  <rect x="30" y="92" width="265" height="420" rx="10" class="panel"/>
+  <text x="46" y="116" class="stage-hdr mono">1 · SECRET SOURCES · B1</text>
+
+  <rect x="46" y="132" width="233" height="120" rx="8" class="card"/>
+  <text x="60" y="156" class="card-title">AWS Secrets Manager</text>
+  <text x="60" y="178" class="card-sub">Production backend</text>
+  <text x="60" y="196" class="card-path mono">platform/demo/db</text>
+  <text x="60" y="214" class="card-sub">KMS · versions · CloudTrail</text>
+  <text x="60" y="238" class="card-path mono">deploy/aws/</text>
+
+  <rect x="46" y="264" width="233" height="120" rx="8" class="card"/>
+  <text x="60" y="288" class="card-title">HashiCorp Vault</text>
+  <text x="60" y="310" class="card-sub">Alternative · local lab</text>
+  <text x="60" y="328" class="card-path mono">secret/demo/db</text>
+  <text x="60" y="346" class="card-sub">Kubernetes auth · audit devices</text>
+  <text x="60" y="370" class="card-path mono">deploy/vault/</text>
+
+  <rect x="46" y="396" width="233" height="100" rx="8" class="card"/>
+  <text x="60" y="420" class="card-title">Access boundary</text>
+  <text x="60" y="442" class="card-sub">Read-only on platform/*</text>
+  <text x="60" y="460" class="card-sub">DescribeSecret · GetSecretValue</text>
+  <text x="60" y="484" class="card-path mono">deploy/aws/iam-policy.json</text>
+
+  <!-- Stage 2: Sync -->
+  <rect x="345" y="92" width="265" height="420" rx="10" class="panel"/>
+  <text x="361" y="116" class="stage-hdr mono">2 · SYNC · B2</text>
+
+  <rect x="361" y="132" width="233" height="146" rx="8" class="card-accent"/>
+  <text x="375" y="156" class="card-title">External Secrets Operator</text>
+  <text x="375" y="178" class="card-sub">chart 2.15.0 · CRDs v1</text>
+  <text x="375" y="196" class="card-sub">controller · webhook · cert</text>
+  <text x="375" y="214" class="card-sub">ns: external-secrets</text>
+  <text x="375" y="232" class="card-sub">restricted security context</text>
+  <text x="375" y="260" class="card-path mono">deploy/eso/values.yaml</text>
+
+  <rect x="361" y="290" width="233" height="126" rx="8" class="card"/>
+  <text x="375" y="314" class="card-title">ExternalSecret/demo-db</text>
+  <text x="375" y="336" class="card-sub">refresh: 15s lab · 1m prod</text>
+  <text x="375" y="354" class="card-sub">target: Secret demo-db</text>
+  <text x="375" y="372" class="card-sub">owner · retain on delete</text>
+  <text x="375" y="402" class="card-path mono">examples/externalsecrets/</text>
+
+  <rect x="361" y="428" width="233" height="76" rx="8" class="card"/>
+  <text x="375" y="452" class="card-title">Store model</text>
+  <text x="375" y="474" class="card-sub">AWS cluster-wide · Vault scoped</text>
+  <text x="375" y="496" class="card-path mono">docs/decisions/0004</text>
+
+  <!-- Stage 3: Delivery -->
+  <rect x="660" y="92" width="275" height="420" rx="10" class="panel"/>
+  <text x="676" y="116" class="stage-hdr mono">3 · DELIVERY · B3</text>
+
+  <rect x="676" y="132" width="243" height="100" rx="8" class="card-pass"/>
+  <text x="690" y="156" class="card-title">Secret demo-db</text>
+  <text x="690" y="178" class="card-sub">Owned by the ExternalSecret</text>
+  <text x="690" y="196" class="card-sub">Encrypted at rest in etcd</text>
+  <text x="690" y="214" class="card-sub">Readable only in this namespace</text>
+
+  <rect x="676" y="244" width="243" height="126" rx="8" class="card"/>
+  <text x="690" y="268" class="card-title">Workload demo-app</text>
+  <text x="690" y="290" class="card-sub">File mount /etc/demo-secrets</text>
+  <text x="690" y="308" class="card-sub">Non-root · 0440 · no caps</text>
+  <text x="690" y="326" class="card-sub">No env vars · default-deny</text>
+  <text x="690" y="356" class="card-path mono">examples/app/deployment.yaml</text>
+
+  <rect x="676" y="382" width="243" height="114" rx="8" class="card"/>
+  <text x="690" y="406" class="card-title">Namespace controls</text>
+  <text x="690" y="428" class="card-sub">PSA restricted · RBAC</text>
+  <text x="690" y="446" class="card-sub">etcd encryption (platform)</text>
+  <text x="690" y="476" class="card-path mono">docs/architecture.md</text>
+
+  <!-- Stage 4: Rotation and evidence -->
+  <rect x="985" y="92" width="265" height="420" rx="10" class="panel"/>
+  <text x="1001" y="116" class="stage-hdr mono">4 · ROTATION &amp; EVIDENCE</text>
+
+  <rect x="1001" y="132" width="233" height="150" rx="8" class="card-accent"/>
+  <text x="1015" y="156" class="card-title">Rotation runbook</text>
+  <text x="1015" y="178" class="card-sub">1. write new version</text>
+  <text x="1015" y="196" class="card-sub">2. operator resyncs</text>
+  <text x="1015" y="214" class="card-sub">3. rollout restart</text>
+  <text x="1015" y="232" class="card-sub">4. verify · roll back</text>
+  <text x="1015" y="262" class="card-path mono">docs/rotation.md</text>
+
+  <rect x="1001" y="294" width="233" height="116" rx="8" class="card-pass"/>
+  <rect x="1146" y="304" width="74" height="20" rx="4" class="pill-pass"/>
+  <text x="1183" y="318" text-anchor="middle" class="badge-txt mono" style="fill:#34d399">PASSED</text>
+  <text x="1015" y="318" class="card-title">Lab test record</text>
+  <text x="1015" y="340" class="card-sub">kind v1.37 · ESO 2.15.0</text>
+  <text x="1015" y="358" class="card-sub">4 sync · 4 rotation checks</text>
+  <text x="1015" y="388" class="card-path mono">docs/rotation-test-record.md</text>
+
+  <rect x="1001" y="422" width="233" height="78" rx="8" class="card"/>
+  <text x="1015" y="446" class="card-title">Verification gates</text>
+  <text x="1015" y="468" class="card-sub">kubeconform 13/13 · shellcheck</text>
+  <text x="1015" y="490" class="card-path mono">.github/workflows/ci.yml</text>
+
+  <!-- Connecting arrows -->
+  <path d="M295,190 H345" class="flow"/>
+  <path d="M295,320 H345" class="flow"/>
+  <path d="M610,200 H660" class="flow-pass"/>
+  <path d="M610,330 H660" class="flow"/>
+  <path d="M935,200 H985" class="flow-pass"/>
+
+  <!-- Footer summary -->
+  <rect x="30" y="534" width="1220" height="88" rx="10" class="panel"/>
+  <text x="50" y="562" class="card-title">Design principle: no secret in Git, no static cloud key, rotation tested end to end</text>
+  <text x="50" y="586" class="card-sub">Secrets live in Secrets Manager or Vault. The operator writes a native Secret; the workload reads a file; rotation ends with a restart and a check.</text>
+  <text x="50" y="606" class="card-sub">AWS uses IRSA and a read-only platform/* policy. Vault uses Kubernetes auth. The same manifests run on kind without a cloud account.</text>
+  <rect x="1040" y="552" width="190" height="48" rx="6" class="pill-pass"/>
+  <text x="1135" y="572" text-anchor="middle" class="badge-txt mono" style="fill:#34d399">ROTATION TEST</text>
+  <text x="1135" y="590" text-anchor="middle" class="badge-txt mono" style="fill:#e6ecf7">PASSED · 4/4</text>
+</svg>

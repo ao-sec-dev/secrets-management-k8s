@@ -1,0 +1,19 @@
+# One ExternalSecret per application and environment. The backend secret is a
+# JSON object; `extract` copies every key into the Kubernetes Secret.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: demo-db
+  namespace: demo
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    name: aws-secrets-manager
+    kind: ClusterSecretStore
+  target:
+    name: demo-db
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  dataFrom:
+    - extract:
+        key: platform/demo/db
